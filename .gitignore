@@ -1,0 +1,17 @@
+# Python virtual environment
+venv/
+backend/venv/
+
+# Python temporary files
+__pycache__/
+*.pyc
+
+# Environment secrets
+.env
+
+# Frontend dependencies
+node_modules/
+dist/
+
+# Editor settings
+.vscode/
