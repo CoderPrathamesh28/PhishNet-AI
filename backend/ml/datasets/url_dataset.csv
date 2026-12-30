@@ -1,0 +1,14 @@
+
+url,label
+"https://www.example.com/",0
+"https://example.org/about",0
+"https://www.example.net/contact",0
+"https://school.example.com/notice",0
+"https://library.example.org/books",0
+"https://shop.example.net/products",0
+"http://192.0.2.1/login",1
+"http://example.com/verify-account",1
+"http://secure-example.invalid/update-password",1
+"http://account-check.invalid/confirm",1
+"http://example.invalid/urgent-login",1
+"http://xn--example-ova.invalid/signin",1

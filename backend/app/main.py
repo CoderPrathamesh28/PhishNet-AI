@@ -3,12 +3,32 @@ from fastapi import FastAPI
 from pydantic import BaseModel, Field
 from urllib.parse import urlsplit
 import ipaddress
+import joblib
+from pathlib import Path
 
 app = FastAPI(
     title="PhishNet AI",
     description="AI-Powered Phishing Website Detection Platform",
     version="2.0.0"
 )
+
+# Load trained Email ML Model
+MODEL_PATH = (
+    Path(__file__).resolve().parent.parent
+    / "ml"
+    / "email_phishing_model.joblib"
+)
+
+email_model = joblib.load(MODEL_PATH)
+
+# Load trained URL ML Model
+URL_MODEL_PATH = (
+    Path(__file__).resolve().parent.parent
+    / "ml"
+    / "url_phishing_model.joblib"
+)
+
+url_model = joblib.load(URL_MODEL_PATH)
 
 
 # Request validation
@@ -50,6 +70,7 @@ def home():
     }
 
 
+
 # URL Security Scanner API
 @app.post("/api/scan/url")
 def scan_url(data: URLRequest):
@@ -74,7 +95,7 @@ def scan_url(data: URLRequest):
 
         hostname = parsed.hostname.lower()
 
-        # Validate port syntax if supplied
+        # Validate port syntax
         _ = parsed.port
 
         score = 0
@@ -152,22 +173,29 @@ def scan_url(data: URLRequest):
                 "The hostname is unusually long."
             )
 
-        # Keep score within 0-100
+        # 10. ML Model Prediction
+        ml_prediction = int(url_model.predict([raw_url])[0])
+
+        if ml_prediction == 1:
+            ml_result = "Potential Phishing URL"
+            indicators.append(
+                "Machine Learning model detected potential phishing patterns."
+            )
+        else:
+            ml_result = "Likely Legitimate URL"
+            indicators.append(
+                "Machine Learning model classified the URL as likely legitimate."
+            )
+
+        # 11. Rule-Based Risk Classification
         score = min(score, 100)
 
-        # Risk classification
         if score >= 40:
             risk = "High"
         elif score >= 20:
             risk = "Medium"
         else:
             risk = "Low"
-
-        # Default indicator
-        if not indicators:
-            indicators.append(
-                "No configured warning indicators were found."
-            )
 
         return {
             "valid": True,
@@ -176,11 +204,15 @@ def scan_url(data: URLRequest):
             "hostname": hostname,
             "risk_score": score,
             "risk_level": risk,
+            "ml_prediction": ml_prediction,
+            "ml_result": ml_result,
             "indicators_count": len(indicators),
             "indicators": indicators,
-            "analysis_type": "Rule-Based URL Analysis",
+            "analysis_type": "Hybrid Rule-Based + ML URL Analysis",
             "disclaimer": (
-                "This is a heuristic analysis. "
+                "This system combines heuristic rules and a basic ML model. "
+                "The ML model was trained on a very small synthetic dataset "
+                "and is not validated for real-world URL detection. "
                 "A low risk score does not guarantee that a URL is safe."
             )
         }
@@ -190,6 +222,7 @@ def scan_url(data: URLRequest):
             "valid": False,
             "message": "Unable to parse the submitted URL."
         }
+
 
 
 
@@ -224,6 +257,7 @@ URGENCY_PHRASES = [
     "last chance",
     "account will be closed"
 ]
+
 
 
 # Email Phishing Detection API
@@ -294,7 +328,21 @@ def scan_email(data: EmailRequest):
             "The email contains excessive exclamation marks."
         )
 
-    # 5. Risk classification
+    # 5. ML Model Prediction
+    ml_prediction = int(email_model.predict([email_text])[0])
+
+    if ml_prediction == 1:
+        ml_result = "Potential Phishing Email"
+        indicators.append(
+            "Machine Learning model detected potential phishing patterns."
+        )
+    else:
+        ml_result = "Likely Legitimate Email"
+        indicators.append(
+            "Machine Learning model classified the email as likely legitimate."
+        )
+
+    # 6. Rule-Based Risk Classification
     score = min(score, 100)
 
     if score >= 40:
@@ -304,22 +352,20 @@ def scan_email(data: EmailRequest):
     else:
         risk = "Low"
 
-    # Default result
-    if not indicators:
-        indicators.append(
-            "No configured warning patterns were detected."
-        )
-
     return {
         "valid": True,
         "project": "PhishNet AI",
         "risk_score": score,
         "risk_level": risk,
+        "ml_prediction": ml_prediction,
+        "ml_result": ml_result,
         "indicators_count": len(indicators),
         "indicators": indicators,
-        "analysis_type": "Rule-Based Email Analysis",
+        "analysis_type": "Hybrid Rule-Based + ML Email Analysis",
         "disclaimer": (
-            "This is a basic heuristic analysis. "
+            "This system combines heuristic rules and a basic ML model. "
+            "The ML model was trained on a very small synthetic dataset "
+            "and is not validated for real-world email detection. "
             "A low risk score does not guarantee that an email is safe."
         )
     }
